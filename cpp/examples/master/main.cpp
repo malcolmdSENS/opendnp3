@@ -58,8 +58,14 @@ int main(int argc, char* argv[])
     DNP3Manager manager(1, ConsoleLogger::Create());
 
     // Connect via a TCPClient socket to a outstation
-    auto channel = manager.AddTCPClient("tcpclient", logLevels, ChannelRetry::Default(), {IPEndpoint("127.0.0.1", 20000)},
-                                        "0.0.0.0", PrintingChannelListener::Create());
+    auto channel = manager.AddTCPClient( 
+        "tcpclient", 
+        logLevels, 
+        ChannelRetry::Default(), 
+        {IPEndpoint("10.10.199.105", 20000)}, 
+        "0.0.0.0", 
+        PrintingChannelListener::Create() 
+    );
 
     // The master config object for a master. The default are
     // useable, but understanding the options are important.
@@ -67,13 +73,13 @@ int main(int argc, char* argv[])
 
     // you can override application layer settings for the master here
     // in this example, we've change the application layer timeout to 2 seconds
-    stackConfig.master.responseTimeout = TimeDuration::Seconds(2);
+    stackConfig.master.responseTimeout = TimeDuration::Seconds(30);
     stackConfig.master.disableUnsolOnStartup = true;
 
     // You can override the default link layer settings here
     // in this example we've changed the default link layer addressing
-    stackConfig.link.LocalAddr = 1;
-    stackConfig.link.RemoteAddr = 10;
+    stackConfig.link.LocalAddr = 100;
+    stackConfig.link.RemoteAddr = 1;
 
     // Create a new master on a previously declared port, with a
     // name, log level, command acceptor, and config info. This
@@ -89,8 +95,8 @@ int main(int argc, char* argv[])
     // do an integrity poll (Class 3/2/1/0) once per minute
     auto integrityScan = master->AddClassScan(ClassField::AllClasses(), TimeDuration::Minutes(1), test_soe_handler);
 
-    // do a Class 1 exception poll every 5 seconds
-    auto exceptionScan = master->AddClassScan(ClassField(ClassField::CLASS_1), TimeDuration::Seconds(5), test_soe_handler);
+    // do a Class 1 exception poll every 5 minutes
+    auto exceptionScan = master->AddClassScan(ClassField(ClassField::CLASS_1), TimeDuration::Minutes(5), test_soe_handler);
 
     // Enable the master. This will start communications.
     master->Enable();
