@@ -29,14 +29,48 @@
 using namespace std;
 using namespace opendnp3;
 
+class PrintBinaryVisitor : public IVisitor<Indexed<Binary>>
+{
+public:
+    void OnValue(const Indexed<Binary>& v) override
+    {
+        std::cout << "[Binary] Index=" << v.index
+                  << " Value=" << v.value.value
+                  << " Flags: "
+                  << std::endl;
+    }
+};
+
+class PrintAnalogVisitor : public IVisitor<Indexed<Analog>>
+{
+public:
+    void OnValue(const Indexed<Analog>& v) override
+    {
+        std::cout << "[Analog] Index=" << v.index
+                  << " Value=" << v.value.value
+                  << " Flags: "
+                  << std::endl;
+    }
+};
+
 class TestSOEHandler : public ISOEHandler
 {
     virtual void BeginFragment(const ResponseInfo& info){};
     virtual void EndFragment(const ResponseInfo& info){};
 
-    virtual void Process(const HeaderInfo& info, const ICollection<Indexed<Binary>>& values) {};
+    void Process(const HeaderInfo& info, const ICollection<Indexed<Binary>>& values) override
+    {
+        PrintBinaryVisitor visitor;
+        values.Foreach(visitor);
+    }
+
+    void Process(const HeaderInfo& info, const ICollection<Indexed<Analog>>& values) override
+    {
+        PrintAnalogVisitor visitor;
+        values.Foreach(visitor);
+    }
+    
     virtual void Process(const HeaderInfo& info, const ICollection<Indexed<DoubleBitBinary>>& values) {};
-    virtual void Process(const HeaderInfo& info, const ICollection<Indexed<Analog>>& values) {};
     virtual void Process(const HeaderInfo& info, const ICollection<Indexed<Counter>>& values) {};
     virtual void Process(const HeaderInfo& info, const ICollection<Indexed<FrozenCounter>>& values) {};
     virtual void Process(const HeaderInfo& info, const ICollection<Indexed<BinaryOutputStatus>>& values) {};
@@ -52,7 +86,7 @@ int main(int argc, char* argv[])
 {
     // Specify what log levels to use. NORMAL is warning and above
     // You can add all the comms logging by uncommenting below
-    const auto logLevels = levels::NORMAL | levels::ALL_APP_COMMS;
+    const auto logLevels = levels::ALL;
 
     // This is the main point of interaction with the stack
     DNP3Manager manager(1, ConsoleLogger::Create());
@@ -81,16 +115,17 @@ int main(int argc, char* argv[])
     stackConfig.link.LocalAddr = 100;
     stackConfig.link.RemoteAddr = 1;
 
+    auto test_soe_handler = std::make_shared<TestSOEHandler>();
+
     // Create a new master on a previously declared port, with a
     // name, log level, command acceptor, and config info. This
     // returns a thread-safe interface used for sending commands.
     auto master = channel->AddMaster("master",                           // id for logging
-                                     PrintingSOEHandler::Create(),       // callback for data processing
+                                     test_soe_handler,       // callback for data processing
                                      DefaultMasterApplication::Create(), // master application instance
                                      stackConfig                         // stack configuration
     );
 
-    auto test_soe_handler = std::make_shared<TestSOEHandler>();
 
     // do an integrity poll (Class 3/2/1/0) once per minute
     auto integrityScan = master->AddClassScan(ClassField::AllClasses(), TimeDuration::Minutes(1), test_soe_handler);
